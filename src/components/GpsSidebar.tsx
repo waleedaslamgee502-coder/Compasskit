@@ -55,6 +55,7 @@ import {
 import {CompassDial} from './CompassDial';
 import {FreePlaceSearchInput} from './FreePlaceSearchInput';
 import {PlaceSearchInput} from './PlaceSearchInput';
+import {PWAInstallButton} from './PWAInstallButton';
 
 interface GpsSidebarProps {
   isOpen: boolean;
@@ -434,6 +435,8 @@ export function GpsSidebar({
               </button>
             </div>
           </div>
+
+          <PWAInstallButton />
         </div>
       )}
 

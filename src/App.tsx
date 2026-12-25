@@ -17,6 +17,7 @@ import {MapMarkers} from './components/MapMarkers';
 import {RouteLayer} from './components/RouteLayer';
 import {WaypointModal} from './components/WaypointModal';
 import {useGpsTracker} from './hooks/useGpsTracker';
+import {useOnlineStatus} from './hooks/useOnlineStatus';
 import {
   ActiveRouteSummary,
   CoordFormat,
@@ -169,6 +170,7 @@ export default function App() {
   const toastTimerRef = useRef<number | null>(null);
 
   const gps = useGpsTracker();
+  const isOnline = useOnlineStatus();
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -829,6 +831,17 @@ export default function App() {
               onCopyCoords={handleCopyCoords}
             />
           </APIProvider>
+        )}
+
+        {/* Offline Connectivity Indicator */}
+        {!isOnline && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-4 z-40 px-3 py-1.5 bg-amber-600 text-white text-xs font-medium rounded-lg shadow-lg pointer-events-none"
+          >
+            Offline — cached app shell active
+          </div>
         )}
 
         {/* Compact Toast Feedback */}
