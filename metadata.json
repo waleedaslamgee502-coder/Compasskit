@@ -1,0 +1,6 @@
+{
+  "name": "CompassKit GPS",
+  "description": "Personal GPS navigation, live coordinate telemetry, route planning, waypoint manager, and GPX track recorder.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
