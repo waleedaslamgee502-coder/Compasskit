@@ -276,7 +276,17 @@ export function loadStoredWaypoints(): Waypoint[] {
     const raw = window.localStorage.getItem(WAYPOINTS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is Waypoint =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        typeof item.lat === 'number' &&
+        Number.isFinite(item.lat) &&
+        typeof item.lng === 'number' &&
+        Number.isFinite(item.lng)
+    );
   } catch {
     return [];
   }
@@ -295,7 +305,14 @@ export function loadStoredTracks(): SavedTrack[] {
     const raw = window.localStorage.getItem(TRACKS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedTrack =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.name === 'string' &&
+        Array.isArray(item.points)
+    );
   } catch {
     return [];
   }
@@ -333,12 +350,17 @@ export function saveStoredPrefs(prefs: GpsPrefs): void {
 
 export function isQuotaError(err: unknown): boolean {
   if (!err) return false;
-  const text =
-    typeof err === 'string'
-      ? err
-      : err instanceof Error
-        ? `${err.name} ${err.message}`
-        : JSON.stringify(err);
+  let text = '';
+  try {
+    text =
+      typeof err === 'string'
+        ? err
+        : err instanceof Error
+          ? `${err.name} ${err.message}`
+          : JSON.stringify(err) ?? '';
+  } catch {
+    text = '';
+  }
   return (
     text.includes('RESOURCE_EXHAUSTED') ||
     text.includes('OVER_QUERY_LIMIT') ||

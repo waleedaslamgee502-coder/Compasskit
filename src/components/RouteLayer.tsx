@@ -188,7 +188,23 @@ export function RouteLayer({
         }
 
         const primaryRoute = routes[0];
-        const newPolylines = primaryRoute.createPolylines();
+        const normalizedPath = (primaryRoute.path ?? []).map((pt) => {
+          const raw = pt as unknown as
+            | {lat: () => number; lng: () => number}
+            | {lat: number; lng: number};
+          return {
+            lat: typeof raw.lat === 'function' ? raw.lat() : raw.lat,
+            lng: typeof raw.lng === 'function' ? raw.lng() : raw.lng,
+          };
+        });
+
+        let newPolylines: google.maps.Polyline[] = [];
+        if (typeof primaryRoute.createPolylines === 'function') {
+          newPolylines = primaryRoute.createPolylines() ?? [];
+        }
+        if (newPolylines.length === 0 && normalizedPath.length >= 2) {
+          newPolylines = [new google.maps.Polyline({path: normalizedPath})];
+        }
         newPolylines.forEach((polyline: google.maps.Polyline) => {
           polyline.setOptions({
             strokeColor: '#0d6efd',
@@ -208,16 +224,6 @@ export function RouteLayer({
             left: 420,
           });
         }
-
-        const normalizedPath = (primaryRoute.path ?? []).map((pt) => {
-          const raw = pt as unknown as
-            | {lat: () => number; lng: () => number}
-            | {lat: number; lng: number};
-          return {
-            lat: typeof raw.lat === 'function' ? raw.lat() : raw.lat,
-            lng: typeof raw.lng === 'function' ? raw.lng() : raw.lng,
-          };
-        });
 
         onSummaryRef.current({
           distanceMeters: primaryRoute.distanceMeters ?? 0,

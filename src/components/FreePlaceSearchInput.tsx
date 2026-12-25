@@ -114,7 +114,9 @@ export function FreePlaceSearchInput({
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
     const shortLabel =
-      item.name?.trim() || item.display_name.split(',')[0].trim();
+      item.name?.trim() ||
+      (item.display_name ?? '').split(',')[0]?.trim() ||
+      'Selected place';
     setQuery(shortLabel);
     setIsOpen(false);
     setResults([]);
@@ -209,8 +211,8 @@ export function FreePlaceSearchInput({
           )}
 
           {results.map((item) => {
-            const parts = item.display_name.split(',');
-            const mainText = item.name?.trim() || parts[0].trim();
+            const parts = (item.display_name ?? '').split(',');
+            const mainText = item.name?.trim() || parts[0]?.trim() || 'Place';
             const secondaryText = parts.slice(1).join(',').trim();
             return (
               <button

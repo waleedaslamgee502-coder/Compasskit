@@ -89,7 +89,10 @@ export function PlaceSearchInput({
         const lat = typeof loc.lat === 'function' ? loc.lat() : Number(loc.lat);
         const lng = typeof loc.lng === 'function' ? loc.lng() : Number(loc.lng);
         const displayLabel =
-          place.displayName || pred.mainText?.text || pred.text.text;
+          place.displayName ||
+          pred.mainText?.text ||
+          pred.text?.text ||
+          'Selected place';
 
         setQuery(displayLabel);
         setIsOpen(false);
@@ -201,14 +204,15 @@ export function PlaceSearchInput({
             </div>
           )}
 
-          {suggestions.map((suggestion) => {
+          {suggestions.map((suggestion, idx) => {
             const pred = suggestion.placePrediction;
             if (!pred) return null;
-            const mainText = pred.mainText?.text ?? pred.text.text;
+            const mainText = pred.mainText?.text ?? pred.text?.text ?? '';
+            if (!mainText) return null;
             const secondaryText = pred.secondaryText?.text ?? '';
             return (
               <button
-                key={pred.placeId || pred.text.text}
+                key={pred.placeId || `${mainText}-${idx}`}
                 type="button"
                 role="option"
                 aria-selected="false"

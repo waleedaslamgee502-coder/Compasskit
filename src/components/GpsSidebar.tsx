@@ -316,12 +316,12 @@ export function GpsSidebar({
       aria-label="CompassKit GPS controls"
     >
       {/* Top Panel Header */}
-      <div className="flex items-center justify-between gap-2 px-4 h-14 border-b border-slate-200 shrink-0">
-        <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-14 border-b border-slate-200 shrink-0">
+        <span className="text-[15px] sm:text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
           CompassKit
         </span>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <div
             className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg"
             role="group"
@@ -935,6 +935,11 @@ export function GpsSidebar({
                     Turn off
                   </button>
                 </div>
+
+                <p className="text-[11px] leading-relaxed text-slate-500">
+                  Changes location inside CompassKit only. Browsers cannot change
+                  your device&apos;s real GPS location for other apps.
+                </p>
 
                 {/* Search any place on the active map provider to set fake GPS */}
                 {mapProvider === 'free' ? (

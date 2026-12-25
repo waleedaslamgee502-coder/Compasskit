@@ -86,7 +86,7 @@ export function useAutocompleteSuggestions(
         .then((res) => {
           if (cancelled) return;
           completed = true;
-          setSuggestions(res.suggestions);
+          setSuggestions(res?.suggestions ?? []);
           setIsLoading(false);
         })
         .catch((err: unknown) => {

@@ -252,6 +252,14 @@ export function FreeMapView({
   const onSummaryRef = useRef(onRouteSummary);
   const originRef = useRef(origin);
   const destinationRef = useRef(destination);
+  const onCloseDroppedPinRef = useRef(onCloseDroppedPin);
+  const onSelectWaypointRef = useRef(onSelectWaypoint);
+  const onNavigateToRef = useRef(onNavigateTo);
+  const onSaveDroppedPinRef = useRef(onSaveDroppedPin);
+  const onMoveMockHereRef = useRef(onMoveMockHere);
+  const onCopyCoordsRef = useRef(onCopyCoords);
+  const onDeleteWaypointRef = useRef(onDeleteWaypoint);
+  const removingPinInternallyRef = useRef(false);
 
   useEffect(() => {
     onMapClickRef.current = onMapClick;
@@ -262,6 +270,13 @@ export function FreeMapView({
     onSummaryRef.current = onRouteSummary;
     originRef.current = origin;
     destinationRef.current = destination;
+    onCloseDroppedPinRef.current = onCloseDroppedPin;
+    onSelectWaypointRef.current = onSelectWaypoint;
+    onNavigateToRef.current = onNavigateTo;
+    onSaveDroppedPinRef.current = onSaveDroppedPin;
+    onMoveMockHereRef.current = onMoveMockHere;
+    onCopyCoordsRef.current = onCopyCoords;
+    onDeleteWaypointRef.current = onDeleteWaypoint;
   });
 
   // 1. Initialize Leaflet map once
@@ -295,7 +310,23 @@ export function FreeMapView({
 
     mapRef.current = map;
 
+    const resizeTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 100);
+
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    if (resizeObserver && containerRef.current) {
+      resizeObserver.observe(containerRef.current);
+    }
+
     return () => {
+      window.clearTimeout(resizeTimer);
+      resizeObserver?.disconnect();
       map.remove();
       mapRef.current = null;
       tileLayerRef.current = null;
@@ -311,7 +342,7 @@ export function FreeMapView({
     };
   }, [mapCenterRef]);
 
-  // 2. Switch free basemap tile layer
+  // 2. Switch free basemap tile layer and clamp zoom to supported range
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -326,6 +357,9 @@ export function FreeMapView({
       attribution: cfg.attribution,
       maxZoom: cfg.maxZoom,
     }).addTo(map);
+    if (map.getZoom() > cfg.maxZoom) {
+      map.setZoom(cfg.maxZoom);
+    }
   }, [mapLayer]);
 
   // 3. Live / Fake GPS puck + original blue accuracy circle
@@ -601,7 +635,7 @@ export function FreeMapView({
       });
 
       marker.on('click', () => {
-        onSelectWaypoint(wp.id);
+        onSelectWaypointRef.current(wp.id);
       });
 
       const container = document.createElement('div');
@@ -640,7 +674,7 @@ export function FreeMapView({
           'Route',
           'flex:1;padding:5px 8px;font-size:11px;font-weight:600;color:#fff;background:#0d6efd;border:none;border-radius:6px;cursor:pointer;',
           () => {
-            onNavigateTo(wp.name, {lat: wp.lat, lng: wp.lng}, 'pin');
+            onNavigateToRef.current(wp.name, {lat: wp.lat, lng: wp.lng}, 'pin');
             marker.closePopup();
           }
         )
@@ -650,7 +684,7 @@ export function FreeMapView({
           'Fake GPS',
           'padding:5px 8px;font-size:11px;font-weight:600;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;cursor:pointer;',
           () => {
-            onMoveMockHere({lat: wp.lat, lng: wp.lng});
+            onMoveMockHereRef.current({lat: wp.lat, lng: wp.lng});
             marker.closePopup();
           }
         )
@@ -659,7 +693,7 @@ export function FreeMapView({
         buildPopupButton(
           'Copy',
           'padding:5px 8px;font-size:11px;font-weight:600;color:#334155;background:#f1f5f9;border:none;border-radius:6px;cursor:pointer;',
-          () => onCopyCoords(coordText)
+          () => onCopyCoordsRef.current(coordText)
         )
       );
       row.appendChild(
@@ -667,7 +701,7 @@ export function FreeMapView({
           'Delete',
           'padding:5px 8px;font-size:11px;font-weight:600;color:#dc2626;background:#fef2f2;border:none;border-radius:6px;cursor:pointer;',
           () => {
-            onDeleteWaypoint(wp.id);
+            onDeleteWaypointRef.current(wp.id);
             marker.closePopup();
           }
         )
@@ -681,27 +715,27 @@ export function FreeMapView({
         marker.openPopup();
       }
     });
-  }, [
-    coordFormat,
-    onCopyCoords,
-    onDeleteWaypoint,
-    onMoveMockHere,
-    onNavigateTo,
-    onSelectWaypoint,
-    selectedWaypointId,
-    waypoints,
-  ]);
+  }, [coordFormat, selectedWaypointId, waypoints]);
 
   // 10. Dropped map inspection pin popup
+  const droppedLat = droppedPin?.lat ?? null;
+  const droppedLng = droppedPin?.lng ?? null;
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    droppedPinMarkerRef.current?.remove();
-    droppedPinMarkerRef.current = null;
-    if (!droppedPin) return;
+    if (droppedPinMarkerRef.current) {
+      removingPinInternallyRef.current = true;
+      droppedPinMarkerRef.current.remove();
+      droppedPinMarkerRef.current = null;
+      removingPinInternallyRef.current = false;
+    }
 
-    const marker = L.marker([droppedPin.lat, droppedPin.lng], {
+    if (droppedLat == null || droppedLng == null) return;
+    const pinPoint: LatLng = {lat: droppedLat, lng: droppedLng};
+
+    const marker = L.marker([droppedLat, droppedLng], {
       icon: createDroppedPinIcon(),
       zIndexOffset: 850,
     }).addTo(map);
@@ -717,8 +751,8 @@ export function FreeMapView({
 
     const coords = document.createElement('div');
     const coordText = formatCoordinatePair(
-      droppedPin.lat,
-      droppedPin.lng,
+      droppedLat,
+      droppedLng,
       coordFormat
     );
     coords.textContent = coordText;
@@ -733,12 +767,12 @@ export function FreeMapView({
         'Route',
         'flex:1;padding:5px 8px;font-size:11px;font-weight:600;color:#fff;background:#0d6efd;border:none;border-radius:6px;cursor:pointer;',
         () => {
-          onNavigateTo(
-            `${droppedPin.lat.toFixed(4)}, ${droppedPin.lng.toFixed(4)}`,
-            droppedPin,
+          onNavigateToRef.current(
+            `${droppedLat.toFixed(4)}, ${droppedLng.toFixed(4)}`,
+            pinPoint,
             'map'
           );
-          onCloseDroppedPin();
+          onCloseDroppedPinRef.current();
         }
       )
     );
@@ -746,14 +780,14 @@ export function FreeMapView({
       buildPopupButton(
         'Save Pin',
         'flex:1;padding:5px 8px;font-size:11px;font-weight:600;color:#0f172a;background:#f1f5f9;border:none;border-radius:6px;cursor:pointer;',
-        () => onSaveDroppedPin(droppedPin)
+        () => onSaveDroppedPinRef.current(pinPoint)
       )
     );
     row.appendChild(
       buildPopupButton(
         'Copy',
         'padding:5px 8px;font-size:11px;font-weight:600;color:#334155;background:#f1f5f9;border:none;border-radius:6px;cursor:pointer;',
-        () => onCopyCoords(coordText)
+        () => onCopyCoordsRef.current(coordText)
       )
     );
     container.appendChild(row);
@@ -763,27 +797,21 @@ export function FreeMapView({
         'Set Fake GPS Here',
         'width:100%;padding:6px 8px;font-size:11px;font-weight:600;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;cursor:pointer;',
         () => {
-          onMoveMockHere(droppedPin);
-          onCloseDroppedPin();
+          onMoveMockHereRef.current(pinPoint);
+          onCloseDroppedPinRef.current();
         }
       )
     );
 
     marker.bindPopup(container).openPopup();
     marker.on('popupclose', () => {
-      onCloseDroppedPin();
+      if (!removingPinInternallyRef.current) {
+        onCloseDroppedPinRef.current();
+      }
     });
 
     droppedPinMarkerRef.current = marker;
-  }, [
-    coordFormat,
-    droppedPin,
-    onCloseDroppedPin,
-    onCopyCoords,
-    onMoveMockHere,
-    onNavigateTo,
-    onSaveDroppedPin,
-  ]);
+  }, [coordFormat, droppedLat, droppedLng]);
 
   const handleLocate = () => {
     const map = mapRef.current;

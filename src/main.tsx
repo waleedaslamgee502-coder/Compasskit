@@ -1,5 +1,6 @@
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './index.css';
 
 // Register global Google Maps Platform quota & auth error listeners early.
@@ -10,7 +11,15 @@ import './index.css';
 const origConsoleError = console.error;
 console.error = (...args: unknown[]) => {
   origConsoleError.apply(console, args);
-  const message = args.map((item) => String(item)).join(' ');
+  const message = args
+    .map((item) => {
+      try {
+        return typeof item === 'string' ? item : String(item);
+      } catch {
+        return '';
+      }
+    })
+    .join(' ');
   if (
     message.includes('OverQuotaMapError') ||
     message.includes('QuotaExceededError')
@@ -19,4 +28,8 @@ console.error = (...args: unknown[]) => {
   }
 };
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(
+  <ErrorBoundary>
+    <App />
+  </ErrorBoundary>
+);

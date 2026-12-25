@@ -264,6 +264,13 @@ export default function App() {
     (point: LatLng) => {
       if (mockPickMode) {
         gps.setMockPosition(point);
+        if (origin?.source === 'gps') {
+          setOrigin({
+            label: 'My GPS Location',
+            location: point,
+            source: 'gps',
+          });
+        }
         setMockPickMode(false);
         setFollowGps(true);
         showToast('Fake GPS location updated');
@@ -273,7 +280,7 @@ export default function App() {
       setSelectedWaypointId(null);
       setDroppedPin(point);
     },
-    [gps, mockPickMode, showToast]
+    [gps, mockPickMode, origin?.source, showToast]
   );
 
   const handleMapClick = useCallback(
@@ -288,11 +295,18 @@ export default function App() {
   const handleMoveMockHere = useCallback(
     (loc: LatLng) => {
       gps.setMockPosition(loc);
+      if (origin?.source === 'gps') {
+        setOrigin({
+          label: 'My GPS Location',
+          location: loc,
+          source: 'gps',
+        });
+      }
       setFocusTarget(loc);
       setFollowGps(true);
       showToast('Fake GPS location set');
     },
-    [gps, showToast]
+    [gps, origin?.source, showToast]
   );
 
   const handleEnableMockMode = useCallback(() => {
