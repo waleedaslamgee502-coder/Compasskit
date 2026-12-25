@@ -10,6 +10,7 @@ import {
   MapMouseEvent,
   useMap,
 } from '@vis.gl/react-google-maps';
+import {FreeMapView} from './components/FreeMapView';
 import {GpsSidebar} from './components/GpsSidebar';
 import {MapControls} from './components/MapControls';
 import {MapMarkers} from './components/MapMarkers';
@@ -22,6 +23,7 @@ import {
   GpsReading,
   LatLng,
   MapLayerType,
+  MapProvider,
   RouteEndpoint,
   RouteTravelMode,
   SavedTrack,
@@ -118,6 +120,9 @@ export default function App() {
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeTab, setActiveTab] = useState<SidebarTab>('navigate');
+  const [mapProvider, setMapProvider] = useState<MapProvider>(
+    MAPS_API_KEY ? 'google' : 'free'
+  );
 
   const initialPrefs = loadStoredPrefs();
   const [units, setUnits] = useState<UnitSystem>(initialPrefs.units);
@@ -232,17 +237,36 @@ export default function App() {
     [showToast]
   );
 
-  const handleMapClick = useCallback(
-    (event: MapMouseEvent) => {
-      const latLng = event.detail.latLng;
-      if (!latLng) return;
-      const point = {lat: latLng.lat, lng: latLng.lng};
+  const handleChangeMapProvider = useCallback(
+    (nextProvider: MapProvider) => {
+      if (nextProvider === mapProvider) return;
+      // Clear provider-specific route data so Google content is never mixed on Free Map
+      gps.stopRouteSimulation();
+      setRouteSummary(null);
+      setRouteError(null);
+      setRouteLoading(false);
+      if (origin?.source === 'search') setOrigin(null);
+      if (destination?.source === 'search') setDestination(null);
+      if (nextProvider === 'free' && travelMode === 'TRANSIT') {
+        setTravelMode('DRIVING');
+      }
+      setMapProvider(nextProvider);
+      showToast(
+        nextProvider === 'free'
+          ? 'Switched to Free Map (OpenStreetMap)'
+          : 'Switched to Google Maps'
+      );
+    },
+    [destination, gps, mapProvider, origin, showToast, travelMode]
+  );
 
+  const handlePointClick = useCallback(
+    (point: LatLng) => {
       if (mockPickMode) {
         gps.setMockPosition(point);
         setMockPickMode(false);
         setFollowGps(true);
-        showToast('Mock location updated');
+        showToast('Fake GPS location updated');
         return;
       }
 
@@ -252,12 +276,21 @@ export default function App() {
     [gps, mockPickMode, showToast]
   );
 
+  const handleMapClick = useCallback(
+    (event: MapMouseEvent) => {
+      const latLng = event.detail.latLng;
+      if (!latLng) return;
+      handlePointClick({lat: latLng.lat, lng: latLng.lng});
+    },
+    [handlePointClick]
+  );
+
   const handleMoveMockHere = useCallback(
     (loc: LatLng) => {
       gps.setMockPosition(loc);
       setFocusTarget(loc);
       setFollowGps(true);
-      showToast('Mock location set');
+      showToast('Fake GPS location set');
     },
     [gps, showToast]
   );
@@ -274,7 +307,7 @@ export default function App() {
       setFocusTarget(initial);
     }
     setFollowGps(true);
-    showToast('Mock GPS enabled');
+    showToast('Fake GPS enabled');
   }, [droppedPin, gps, showToast]);
 
   const handleStartRouteSimulation = useCallback(() => {
@@ -410,7 +443,7 @@ export default function App() {
   return (
     <div className="relative flex flex-col w-screen h-screen overflow-hidden bg-slate-100">
       {/* Mandatory Case A Quota Exceeded Banner */}
-      {quotaExceeded && (
+      {quotaExceeded && mapProvider === 'google' && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm shrink-0">
           <span>
             Google Maps Platform quota reached. If you are the app owner, visit{' '}
@@ -422,29 +455,182 @@ export default function App() {
             >
               maps developer site
             </a>{' '}
-            for instructions to update your account.
+            for instructions to update your account, or{' '}
+            <button
+              type="button"
+              onClick={() => handleChangeMapProvider('free')}
+              className="underline font-semibold text-amber-950 hover:text-amber-800 cursor-pointer"
+            >
+              switch to Free Map
+            </button>
+            .
           </span>
         </div>
       )}
 
-      {/* Missing Key Guard */}
-      {!MAPS_API_KEY ? (
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md bg-white border border-slate-200 rounded-xl shadow-sm p-6 text-center space-y-2">
-            <h1 className="text-lg font-bold text-slate-900">
-              Maps key not configured
-            </h1>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Add your Google Maps Platform API key as{' '}
-              <code className="font-mono text-xs bg-slate-100 px-1.5 py-0.5 rounded">
-                VITE_GOOGLE_MAPS_API_KEY
-              </code>{' '}
-              to enable the live GPS map.
-            </p>
-          </div>
-        </div>
-      ) : (
-        <div className="relative flex-1 w-full h-full min-h-0">
+      {/* Main Full-Viewport Map Container */}
+      <div className="relative flex-1 w-full h-full min-h-0">
+        {mapProvider === 'free' || !MAPS_API_KEY ? (
+          <>
+            <FreeMapView
+              mapLayer={mapLayer}
+              onChangeLayer={setMapLayer}
+              gpsReading={gps.reading}
+              followGps={followGps}
+              onToggleFollow={() => setFollowGps((prev) => !prev)}
+              onUserDrag={() => setFollowGps(false)}
+              onStartGps={() => {
+                setFollowGps(true);
+                gps.startGps();
+              }}
+              focusTarget={focusTarget}
+              onFocusHandled={() => setFocusTarget(null)}
+              mapCenterRef={mapCenterRef}
+              origin={origin}
+              destination={destination}
+              travelMode={travelMode}
+              routeVersion={routeVersion}
+              onRouteLoadingChange={setRouteLoading}
+              onRouteError={setRouteError}
+              onRouteSummary={setRouteSummary}
+              recordedPoints={gps.recordedPoints}
+              viewedTrack={viewedTrack}
+              droppedPin={droppedPin}
+              waypoints={waypoints}
+              selectedWaypointId={selectedWaypointId}
+              coordFormat={coordFormat}
+              onMapClick={handlePointClick}
+              onCloseDroppedPin={() => setDroppedPin(null)}
+              onSelectWaypoint={(id) => {
+                setDroppedPin(null);
+                setSelectedWaypointId(id);
+              }}
+              onNavigateTo={handleNavigateTo}
+              onSaveDroppedPin={(loc) => setPendingWaypointLoc(loc)}
+              onMoveMockHere={handleMoveMockHere}
+              onCopyCoords={handleCopyCoords}
+              onDeleteWaypoint={handleDeleteWaypoint}
+            />
+
+            <GpsSidebar
+              isOpen={sidebarOpen}
+              onToggleOpen={() => setSidebarOpen((prev) => !prev)}
+              activeTab={activeTab}
+              onChangeTab={setActiveTab}
+              mapProvider={mapProvider}
+              onChangeMapProvider={handleChangeMapProvider}
+              units={units}
+              coordFormat={coordFormat}
+              onChangeUnits={setUnits}
+              onChangeCoordFormat={setCoordFormat}
+              gpsReading={gps.reading}
+              gpsStatus={gps.status}
+              gpsError={gps.errorMessage}
+              onStartGps={() => {
+                setFollowGps(true);
+                gps.startGps();
+              }}
+              onStopGps={gps.stopGps}
+              isMockMode={gps.isMockMode}
+              mockConfig={gps.mockConfig}
+              mockMoving={gps.mockMoving}
+              mockSimulatingRoute={gps.mockSimulatingRoute}
+              mockPickMode={mockPickMode}
+              onEnableMockMode={handleEnableMockMode}
+              onDisableMockMode={() => {
+                setMockPickMode(false);
+                gps.disableMockMode();
+                showToast('Fake GPS turned off');
+              }}
+              onSetMockPosition={handleMoveMockHere}
+              onUpdateMockMotion={gps.updateMockMotion}
+              onToggleMockMovement={() => {
+                setFollowGps(true);
+                gps.toggleMockMovement();
+              }}
+              onToggleMockPickMode={() => {
+                setMockPickMode((prev) => {
+                  const next = !prev;
+                  if (next)
+                    showToast('Click anywhere on the map to set fake GPS');
+                  return next;
+                });
+              }}
+              onStartRouteSimulation={handleStartRouteSimulation}
+              onStopRouteSimulation={() => {
+                gps.stopRouteSimulation();
+                showToast('Route simulation paused');
+              }}
+              recordingStatus={gps.recordingStatus}
+              recordedPointCount={gps.recordedPoints.length}
+              elapsedMs={gps.elapsedMs}
+              trackDistanceMeters={gps.distanceMeters}
+              maxSpeedMps={gps.maxSpeedMps}
+              avgSpeedMps={gps.avgSpeedMps}
+              onStartRecording={() => {
+                setFollowGps(true);
+                gps.startRecording();
+              }}
+              onPauseRecording={gps.pauseRecording}
+              onResumeRecording={gps.resumeRecording}
+              onDiscardRecording={gps.discardRecording}
+              onSaveRecording={handleSaveRecording}
+              savedTracks={savedTracks}
+              viewedTrackId={viewedTrackId}
+              onToggleViewTrack={(track) => {
+                setViewedTrackId((curr) =>
+                  curr === track.id ? null : track.id
+                );
+                setFollowGps(false);
+              }}
+              onDeleteTrack={handleDeleteTrack}
+              origin={origin}
+              destination={destination}
+              travelMode={travelMode}
+              routeLoading={routeLoading}
+              routeError={routeError}
+              routeSummary={routeSummary}
+              onSetOrigin={(ep) => {
+                setOrigin(ep);
+                if (ep) {
+                  setFollowGps(false);
+                  if (!destination) {
+                    setFocusTarget(ep.location);
+                  }
+                }
+              }}
+              onSetDestination={(ep) => {
+                setDestination(ep);
+                if (ep) {
+                  setFollowGps(false);
+                  if (!origin && gps.reading) {
+                    setOrigin({
+                      label: 'My GPS Location',
+                      location: {lat: gps.reading.lat, lng: gps.reading.lng},
+                      source: 'gps',
+                    });
+                  } else if (!origin) {
+                    setFocusTarget(ep.location);
+                  }
+                }
+              }}
+              onSwapEndpoints={handleSwapEndpoints}
+              onChangeTravelMode={setTravelMode}
+              onRetryRoute={() => setRouteVersion((v) => v + 1)}
+              onClearRoute={handleClearRoute}
+              onUseGpsAsOrigin={handleUseGpsAsOrigin}
+              waypoints={waypoints}
+              onMarkCurrentSpot={handleMarkCurrentSpot}
+              onFocusLocation={(loc) => {
+                setFollowGps(false);
+                setFocusTarget(loc);
+              }}
+              onNavigateTo={handleNavigateTo}
+              onDeleteWaypoint={handleDeleteWaypoint}
+              onCopyCoords={handleCopyCoords}
+            />
+          </>
+        ) : (
           <APIProvider apiKey={MAPS_API_KEY}>
             <GoogleMap
               className="w-full h-full"
@@ -516,6 +702,8 @@ export default function App() {
               onToggleOpen={() => setSidebarOpen((prev) => !prev)}
               activeTab={activeTab}
               onChangeTab={setActiveTab}
+              mapProvider={mapProvider}
+              onChangeMapProvider={handleChangeMapProvider}
               units={units}
               coordFormat={coordFormat}
               onChangeUnits={setUnits}
@@ -537,7 +725,7 @@ export default function App() {
               onDisableMockMode={() => {
                 setMockPickMode(false);
                 gps.disableMockMode();
-                showToast('Mock GPS turned off');
+                showToast('Fake GPS turned off');
               }}
               onSetMockPosition={handleMoveMockHere}
               onUpdateMockMotion={gps.updateMockMotion}
@@ -548,7 +736,8 @@ export default function App() {
               onToggleMockPickMode={() => {
                 setMockPickMode((prev) => {
                   const next = !prev;
-                  if (next) showToast('Click anywhere on the map to set mock location');
+                  if (next)
+                    showToast('Click anywhere on the map to set fake GPS');
                   return next;
                 });
               }}
@@ -626,29 +815,29 @@ export default function App() {
               onCopyCoords={handleCopyCoords}
             />
           </APIProvider>
+        )}
 
-          {/* Compact Toast Feedback */}
-          {toastMessage && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-slate-900 text-white text-xs font-medium rounded-lg shadow-lg pointer-events-none whitespace-nowrap"
-            >
-              {toastMessage}
-            </div>
-          )}
+        {/* Compact Toast Feedback */}
+        {toastMessage && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-slate-900 text-white text-xs font-medium rounded-lg shadow-lg pointer-events-none whitespace-nowrap"
+          >
+            {toastMessage}
+          </div>
+        )}
 
-          {/* Save Waypoint Modal */}
-          {pendingWaypointLoc && (
-            <WaypointModal
-              location={pendingWaypointLoc}
-              coordFormat={coordFormat}
-              onSave={handleSaveWaypoint}
-              onClose={() => setPendingWaypointLoc(null)}
-            />
-          )}
-        </div>
-      )}
+        {/* Save Waypoint Modal */}
+        {pendingWaypointLoc && (
+          <WaypointModal
+            location={pendingWaypointLoc}
+            coordFormat={coordFormat}
+            onSave={handleSaveWaypoint}
+            onClose={() => setPendingWaypointLoc(null)}
+          />
+        )}
+      </div>
     </div>
   );
 }

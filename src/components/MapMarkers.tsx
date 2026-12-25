@@ -194,11 +194,11 @@ export function MapMarkers({
                   });
                   onSelectWaypoint(null);
                 }}
-                title="Set mock GPS location to this waypoint"
+                title="Set fake GPS location to this waypoint"
                 className="inline-flex items-center justify-center gap-1 px-2 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 rounded hover:bg-blue-100 transition-colors whitespace-nowrap"
               >
                 <LocateFixed className="w-3 h-3" />
-                Mock
+                Fake GPS
               </button>
               <button
                 type="button"
@@ -308,7 +308,7 @@ export function MapMarkers({
                 className="mt-1.5 w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded transition-colors whitespace-nowrap"
               >
                 <LocateFixed className="w-3 h-3" />
-                Set Mock Location Here
+                Set Fake GPS Here
               </button>
             </div>
           </InfoWindow>

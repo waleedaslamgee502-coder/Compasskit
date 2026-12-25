@@ -49,6 +49,7 @@ export interface Waypoint {
 export type UnitSystem = 'metric' | 'imperial';
 export type CoordFormat = 'dd' | 'dms';
 export type MapLayerType = 'roadmap' | 'hybrid' | 'terrain';
+export type MapProvider = 'google' | 'free';
 export type SidebarTab = 'navigate' | 'track' | 'pins';
 export type GpsStatus = 'idle' | 'requesting' | 'active' | 'denied' | 'error';
 export type RecordingStatus = 'idle' | 'recording' | 'paused';

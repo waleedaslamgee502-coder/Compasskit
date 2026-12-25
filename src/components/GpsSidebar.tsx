@@ -28,6 +28,7 @@ import {
   GpsReading,
   GpsStatus,
   LatLng,
+  MapProvider,
   MockGpsConfig,
   RecordingStatus,
   RouteEndpoint,
@@ -52,6 +53,7 @@ import {
   formatSpeed,
 } from '../utils/geo';
 import {CompassDial} from './CompassDial';
+import {FreePlaceSearchInput} from './FreePlaceSearchInput';
 import {PlaceSearchInput} from './PlaceSearchInput';
 
 interface GpsSidebarProps {
@@ -59,6 +61,8 @@ interface GpsSidebarProps {
   onToggleOpen: () => void;
   activeTab: SidebarTab;
   onChangeTab: (tab: SidebarTab) => void;
+  mapProvider: MapProvider;
+  onChangeMapProvider: (provider: MapProvider) => void;
   units: UnitSystem;
   coordFormat: CoordFormat;
   onChangeUnits: (units: UnitSystem) => void;
@@ -163,6 +167,8 @@ export function GpsSidebar({
   onToggleOpen,
   activeTab,
   onChangeTab,
+  mapProvider,
+  onChangeMapProvider,
   units,
   coordFormat,
   onChangeUnits,
@@ -310,18 +316,46 @@ export function GpsSidebar({
       aria-label="CompassKit GPS controls"
     >
       {/* Top Panel Header */}
-      <div className="flex items-center justify-between px-4 h-14 border-b border-slate-200 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-4 h-14 border-b border-slate-200 shrink-0">
         <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
           CompassKit
         </span>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div
+            className="flex items-center gap-0.5 p-0.5 bg-slate-100 rounded-lg"
+            role="group"
+            aria-label="Map provider"
+          >
+            <button
+              type="button"
+              onClick={() => onChangeMapProvider('google')}
+              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                mapProvider === 'google'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Google
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeMapProvider('free')}
+              className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                mapProvider === 'free'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Free Map
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setSettingsOpen((prev) => !prev)}
             aria-label="Units and coordinate format settings"
             aria-expanded={settingsOpen}
-            className={`w-9 h-9 flex items-center justify-center rounded-lg transition-colors ${
+            className={`w-8 h-8 flex items-center justify-center rounded-lg transition-colors ${
               settingsOpen
                 ? 'bg-slate-900 text-white'
                 : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -333,7 +367,7 @@ export function GpsSidebar({
             type="button"
             onClick={onToggleOpen}
             aria-label="Collapse panel"
-            className="w-9 h-9 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -446,26 +480,48 @@ export function GpsSidebar({
         {activeTab === 'navigate' && (
           <div className="p-4 space-y-4">
             <div className="space-y-3">
-              <PlaceSearchInput
-                id="gps-origin-input"
-                label="From"
-                placeholder="Search starting point..."
-                valueLabel={origin?.label ?? ''}
-                dotColor="blue"
-                originBias={gpsReading}
-                onSelect={(ep) => onSetOrigin(ep)}
-                onClear={() => onSetOrigin(null)}
-                rightAction={
-                  <button
-                    type="button"
-                    onClick={onUseGpsAsOrigin}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
-                  >
-                    <LocateFixed className="w-3 h-3" />
-                    <span>Use GPS</span>
-                  </button>
-                }
-              />
+              {mapProvider === 'free' ? (
+                <FreePlaceSearchInput
+                  id="gps-origin-input"
+                  label="From"
+                  placeholder="Search starting point..."
+                  valueLabel={origin?.label ?? ''}
+                  dotColor="blue"
+                  onSelect={(ep) => onSetOrigin(ep)}
+                  onClear={() => onSetOrigin(null)}
+                  rightAction={
+                    <button
+                      type="button"
+                      onClick={onUseGpsAsOrigin}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                    >
+                      <LocateFixed className="w-3 h-3" />
+                      <span>Use GPS</span>
+                    </button>
+                  }
+                />
+              ) : (
+                <PlaceSearchInput
+                  id="gps-origin-input"
+                  label="From"
+                  placeholder="Search starting point..."
+                  valueLabel={origin?.label ?? ''}
+                  dotColor="blue"
+                  originBias={gpsReading}
+                  onSelect={(ep) => onSetOrigin(ep)}
+                  onClear={() => onSetOrigin(null)}
+                  rightAction={
+                    <button
+                      type="button"
+                      onClick={onUseGpsAsOrigin}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                    >
+                      <LocateFixed className="w-3 h-3" />
+                      <span>Use GPS</span>
+                    </button>
+                  }
+                />
+              )}
 
               <div className="flex items-center justify-end -my-1.5">
                 <button
@@ -480,21 +536,40 @@ export function GpsSidebar({
                 </button>
               </div>
 
-              <PlaceSearchInput
-                id="gps-destination-input"
-                label="To"
-                placeholder="Search destination or click map..."
-                valueLabel={destination?.label ?? ''}
-                dotColor="red"
-                originBias={origin?.location ?? gpsReading}
-                onSelect={(ep) => onSetDestination(ep)}
-                onClear={() => onSetDestination(null)}
-              />
+              {mapProvider === 'free' ? (
+                <FreePlaceSearchInput
+                  id="gps-destination-input"
+                  label="To"
+                  placeholder="Search destination or click map..."
+                  valueLabel={destination?.label ?? ''}
+                  dotColor="red"
+                  onSelect={(ep) => onSetDestination(ep)}
+                  onClear={() => onSetDestination(null)}
+                />
+              ) : (
+                <PlaceSearchInput
+                  id="gps-destination-input"
+                  label="To"
+                  placeholder="Search destination or click map..."
+                  valueLabel={destination?.label ?? ''}
+                  dotColor="red"
+                  originBias={origin?.location ?? gpsReading}
+                  onSelect={(ep) => onSetDestination(ep)}
+                  onClear={() => onSetDestination(null)}
+                />
+              )}
             </div>
 
             {/* Travel Mode Switcher */}
-            <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
-              {TRAVEL_MODES.map((mode) => {
+            <div
+              className={`grid gap-1 p-1 bg-slate-100 rounded-lg ${
+                mapProvider === 'free' ? 'grid-cols-3' : 'grid-cols-4'
+              }`}
+            >
+              {(mapProvider === 'free'
+                ? TRAVEL_MODES.filter((m) => m.id !== 'TRANSIT')
+                : TRAVEL_MODES
+              ).map((mode) => {
                 const Icon = mode.icon;
                 const active = travelMode === mode.id;
                 return (
@@ -597,7 +672,7 @@ export function GpsSidebar({
                         className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-3 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors whitespace-nowrap"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        <span>Simulate Route (Mock GPS)</span>
+                        <span>Simulate Route (Fake GPS)</span>
                       </button>
                     )}
                   </div>
@@ -678,10 +753,10 @@ export function GpsSidebar({
                   >
                     {isMockMode
                       ? mockSimulatingRoute
-                        ? 'Mock GPS following route'
+                        ? 'Fake GPS following route'
                         : mockMoving
-                          ? 'Mock GPS moving'
-                          : 'Mock location active'
+                          ? 'Fake GPS moving'
+                          : 'Fake GPS active'
                       : gpsStatusLabel(gpsStatus)}
                   </div>
                 </div>
@@ -715,7 +790,7 @@ export function GpsSidebar({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Mock
+                    Fake GPS
                   </button>
                 </div>
               </div>
@@ -847,7 +922,7 @@ export function GpsSidebar({
               <div className="p-4 space-y-3 bg-white">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-slate-900">
-                    Mock Location
+                    Fake GPS Controls
                   </span>
                   <button
                     type="button"
@@ -861,20 +936,35 @@ export function GpsSidebar({
                   </button>
                 </div>
 
-                {/* Search any place on the same Google Map to set mock position */}
-                <PlaceSearchInput
-                  id="mock-place-search"
-                  label="Search place"
-                  placeholder="Jump mock GPS to any place..."
-                  valueLabel={mockPlaceLabel}
-                  dotColor="blue"
-                  originBias={gpsReading}
-                  onSelect={(ep) => {
-                    setMockPlaceLabel(ep.label);
-                    onSetMockPosition(ep.location);
-                  }}
-                  onClear={() => setMockPlaceLabel('')}
-                />
+                {/* Search any place on the active map provider to set fake GPS */}
+                {mapProvider === 'free' ? (
+                  <FreePlaceSearchInput
+                    id="mock-place-search"
+                    label="Search place"
+                    placeholder="Jump fake GPS to any place..."
+                    valueLabel={mockPlaceLabel}
+                    dotColor="blue"
+                    onSelect={(ep) => {
+                      setMockPlaceLabel(ep.label);
+                      onSetMockPosition(ep.location);
+                    }}
+                    onClear={() => setMockPlaceLabel('')}
+                  />
+                ) : (
+                  <PlaceSearchInput
+                    id="mock-place-search"
+                    label="Search place"
+                    placeholder="Jump fake GPS to any place..."
+                    valueLabel={mockPlaceLabel}
+                    dotColor="blue"
+                    originBias={gpsReading}
+                    onSelect={(ep) => {
+                      setMockPlaceLabel(ep.label);
+                      onSetMockPosition(ep.location);
+                    }}
+                    onClear={() => setMockPlaceLabel('')}
+                  />
+                )}
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
